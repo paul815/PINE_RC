@@ -56,11 +56,12 @@ body { font-size: inherit; }
 /* ── App shell ── */
 .app { display: flex; height: 100vh; overflow: hidden; }
 
-/* ── Left column ── */
+/* ── Left column: the project rail. Narrow on purpose — the recordings pane
+   beside it is what the user works in, so the rail only has to name projects. ── */
 .left-col {
-  width: 420px; flex-shrink: 0;
+  width: 264px; flex-shrink: 0;
   display: flex; flex-direction: column;
-  background: var(--card); overflow: hidden;
+  background: var(--sunken); overflow: hidden;
 }
 
 /* ── Resize handle ── */
@@ -78,6 +79,7 @@ body { font-size: inherit; }
 
 /* Top bar (.top-bar, .tb-*): css/ui-system.css §6. */
 .tb-sep.compact { margin: 0 6px; }
+.left-col .top-bar .py-link-status { margin-left: auto; }
 /* Size comes from :is(.icon-btn, .py-link-status) in button-system.css. The
    cursor stays an arrow: the dot is a status, not a control, until it is
    .status-clickable. */
@@ -291,10 +293,50 @@ body { font-size: inherit; }
   font-size: 0.846rem; line-height: 1.5; color: var(--muted-fg);
 }
 
-/* ── Project detail ── */
+/* ── Project detail: recordings pane | detail pane ──
+   Recordings are what a researcher opens most, so they get a column of their
+   own instead of sitting under the brief; the brief and the rest move into tabs. */
 .project-detail {
-  flex: 1; display: flex; flex-direction: column; overflow: hidden;
+  flex: 1; display: flex; flex-direction: row; overflow: hidden; min-height: 0;
 }
+.rec-pane {
+  width: 400px; flex-shrink: 0; min-height: 0;
+  display: flex; flex-direction: column;
+  background: var(--card); border-right: 1px solid var(--border);
+}
+.rec-pane-head {
+  display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  padding: var(--top-bar-h) 16px 12px;
+}
+.rec-pane-head .section-title { margin-bottom: 0; }
+.rec-pane-head .rec-pane-upload { margin-left: auto; }
+.rec-pane-body {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 16px;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.rec-pane-head .rec-pane-upload .dz-icon { width: 14px; height: 14px; margin: 0; display: inline-block; color: currentColor; }
+.detail-pane {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden;
+}
+.detail-pane .right-header { padding-bottom: 0; }
+/* Long lines of brief text are hard to read on a wide screen. */
+.detail-panel { width: 100%; max-width: 960px; }
+/* Tabs sit on the header's bottom rule; the active one draws over it. */
+.detail-tabs { display: flex; gap: 12px; flex-shrink: 0; margin: 12px 0 -1px; }
+.detail-tab {
+  border: none; background: none; cursor: pointer;
+  padding: 10px 8px;
+  border-bottom: 2px solid transparent;
+  font-family: var(--font-body); font-size: 0.923rem; font-weight: 500;
+  color: var(--muted-fg);
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.detail-tab:hover { color: var(--fg); }
+.detail-tab[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+.detail-tab:focus-visible { outline: none; box-shadow: var(--btn-focus-ring); border-radius: var(--radius-sm); }
+.detail-tab-count { font-family: var(--font-mono); font-size: 0.769rem; color: var(--muted-fg); font-weight: 400; }
+.detail-tab-count:empty { display: none; }
 @keyframes stxFadeUp {
   from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -445,14 +487,22 @@ body { font-size: inherit; }
 
 /* ── Recordings ── */
 .section-title { font-size: 1.077rem; font-weight: 600; color: var(--fg); margin-bottom: 12px; }
-.recording-list { display: flex; flex-direction: column; gap: 6px; }
+.recording-list { display: flex; flex-direction: column; gap: 2px; }
+/* Two lines — name, then segment · length · age — so a row reads in a 400px pane. */
 .recording-row {
-  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: var(--radius); transition: border-color 0.15s, box-shadow 0.15s;
+  display: flex; align-items: center; gap: 10px; padding: 10px 8px;
+  border-radius: var(--radius); transition: background-color 0.15s ease;
 }
 .recording-row.clickable { cursor: pointer; }
-.recording-row.clickable:hover { border-color: var(--accent-bd); box-shadow: var(--shadow-sm); }
+.recording-row.clickable:hover { background: var(--muted); }
+.rec-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rec-line2 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rec-line2 .rec-progress { margin-left: auto; }
+.rec-line2 :is(.rec-segment, .rec-meta, .rec-duration, .rec-sep) { font-size: 0.846rem; }
+/* Delete stays out of the way until the row is hovered or focused. */
+.recording-row > .icon-btn-danger { opacity: 0; transition: opacity 0.15s ease; }
+.recording-row:hover > .icon-btn-danger,
+.recording-row:focus-within > .icon-btn-danger { opacity: 1; }
 
 .status-icon { flex-shrink: 0; line-height: 0; cursor: default; }
 .status-icon.status-clickable { cursor: pointer; }
@@ -530,7 +580,9 @@ body { font-size: inherit; }
 .dz-sub { font-size: 0.923rem; color: var(--muted-fg); margin-top: 4px; }
 .drop-zone.uploading { pointer-events: none; opacity: 0.6; }
 
-.dz-wrap { position: relative; }
+.dz-wrap { position: relative; margin: 12px 8px 0; }
+.rec-pane .drop-zone { padding: 20px 16px; }
+.rec-pane .dz-icon { width: 24px; height: 24px; }
 .dz-foot {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   margin-top: 10px; font-size: 0.923rem; color: var(--muted-fg); flex-wrap: wrap;
@@ -860,9 +912,6 @@ label.att-upload-zone.drop-zone { display: block; }
         <img src="{{ url_for('static', filename='icons/pine.png') }}" alt="PINE icon" class="tb-logo-icon" />
         <span class="tb-name">PINE</span>
       </a>
-      <div class="tb-sep compact"></div>
-      <span class="tb-sub">Private Interview &amp; Notes Environment</span>
-      <div class="tb-sep compact"></div>
       <button
         type="button"
         class="py-link-status state-checking"
@@ -1406,17 +1455,20 @@ function renderDetail(p) {
       : '';
     return `<div class="recording-row${canOpen ? ' clickable' : ''}" data-rec-id="${r.id}" data-segment-id="${segId}" data-project-id="${p.id}" ${canOpen ? `onclick="if(!this.dataset.editing) window.location.href=${escJsAttr(recUrl)}"` : ''}>
       ${recStatusHTML(r.transcription_status, r.error_message || '', p.id, r.id)}
-      <span class="rec-progress" data-rec-progress="${r.id}">${esc(initialProgressText(r))}</span>
-      <span class="rec-sep" aria-hidden="true">·</span>
-      <span class="rec-segment" title="Assign segment" onclick="event.stopPropagation();openSegmentPicker(this,${p.id},${r.id})">${segLabel ? esc(segLabel) : '<span class="rec-person-icon">' + SVG_PERSON + '</span>'}</span>
-      <span class="rec-sep" aria-hidden="true">·</span>
-      <div class="rec-name-wrap">
-        <span class="rec-name" data-original-name="${esc(origName)}">${esc(displayName)}</span>
-        <button class="icon-btn icon-btn-accent" onclick="event.stopPropagation();beginRenameRecording(this)" title="Rename recording">${SVG_PENCIL}</button>
+      <div class="rec-body">
+        <div class="rec-name-wrap">
+          <span class="rec-name" data-original-name="${esc(origName)}">${esc(displayName)}</span>
+          <button class="icon-btn icon-btn-accent" onclick="event.stopPropagation();beginRenameRecording(this)" title="Rename recording">${SVG_PENCIL}</button>
+        </div>
+        <div class="rec-line2">
+          <span class="rec-segment" title="Assign segment" onclick="event.stopPropagation();openSegmentPicker(this,${p.id},${r.id})">${segLabel ? esc(segLabel) : '<span class="rec-person-icon">' + SVG_PERSON + '</span>'}</span>
+          <span class="rec-sep" aria-hidden="true">·</span>
+          <span class="rec-duration">${fmtDuration(r.duration_seconds)}</span>${trackBadge}
+          <span class="rec-sep" aria-hidden="true">·</span>
+          <span class="rec-meta">${timeAgo(r.created_at)}</span>
+          <span class="rec-progress" data-rec-progress="${r.id}">${esc(initialProgressText(r))}</span>
+        </div>
       </div>
-      <span class="rec-duration">${fmtDuration(r.duration_seconds)}</span>${trackBadge}
-      <span class="rec-sep">·</span>
-      <span class="rec-meta">${timeAgo(r.created_at)}</span>
       <button class="icon-btn icon-btn-danger" onclick="event.stopPropagation();deleteRecording(${p.id},${r.id})" title="Delete recording">${SVG_DELETE}</button>
     </div>`;
   }).join('');
@@ -1445,79 +1497,18 @@ function renderDetail(p) {
 
   const html = `
   <div class="project-detail" id="projectDetail" data-enabled="${esc(JSON.stringify(enabledSections))}" data-enabled-summary="${esc(JSON.stringify(enabledSummarySections))}">
-    <div class="right-header">
-      <div class="project-title-row">
-        <div class="project-name-block">
-          <div class="project-name" id="detailName">${esc(p.name)}</div>
-        </div>
-        <div class="project-meta">
-          <span title="${esc(fmtFull(p.created_at))}">${SVG_CALENDAR} Created ${timeAgo(p.created_at)}</span>
-          <span class="project-meta-dot"></span>
-          <span title="${esc(fmtFull(p.updated_at))}">${SVG_CLOCK} Updated ${timeAgo(p.updated_at)}</span>
-        </div>
-      </div>
-      <div class="actions-wrap">
-        <div class="actions">
-          <button class="btn-outline btn-lg" onclick="window.location.href='/project/${p.id}/tags'">${SVG_TAGS} Work with codes</button>
-          <button class="btn-outline btn-lg" onclick="openExport(${p.id})">${SVG_EXPORT} Export</button>
-          <span style="flex:1"></span>
-          ${archiveDropdown}
-        </div>
-      </div>
-    </div>
-
-    <div class="right-body">
-      <div>
-        <div class="section-head-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-          <button type="button" class="section-collapse-head expanded" id="collapseHeadProjectDetails-${p.id}" onclick="toggleProjectDetails(${p.id})" aria-expanded="true" aria-controls="projectDetailsCards-${p.id}">
-            <span class="section-title"><span class="sec-title-icon">${SVG_DETAILS}</span>Project details</span>
-            <span class="btn-toggle-segs" aria-hidden="true">
-              <svg viewBox="0 0 14 14" fill="none"><path d="M4 3l5 4-5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
+    <section class="rec-pane" aria-label="Recordings">
+      <div class="rec-pane-head">
+        <div class="section-title"><span class="sec-title-icon">${SVG_MIC}</span>Recordings <span class="detail-tab-count">${p.recording_count || ''}</span></div>
+        <div class="rec-filter-wrap">
+          <button class="btn-rec-filter" id="recFilterBtn-${p.id}" onclick="toggleRecFilter(${p.id})" title="Filter by segment" aria-label="Filter recordings by segment">
+            ${SVG_FILTER}
           </button>
-          <!-- Outside the collapse button on purpose: inside it, a click would toggle the section. -->
-          <span class="save-status" id="projectDetailsSaveStatus-${p.id}" role="status" aria-live="polite"></span>
-          ${addSectionHtml}
+          <div class="rec-filter-menu" id="recFilterMenu-${p.id}" onclick="event.stopPropagation()"></div>
         </div>
-        <div class="project-details-cards" id="projectDetailsCards-${p.id}" style="display:flex;flex-direction:column;gap:10px">
-          <div class="field-card">
-            <div class="label">Description</div>
-            <div class="value${p.description ? '' : ' empty'}" id="field-description" contenteditable="true" spellcheck="false" data-field="description" data-project-id="${p.id}">${esc(p.description) || ''}</div>
-          </div>
-          ${optionalBlocksHtml}
-        </div>
+        <button type="button" class="btn-outline btn-sm rec-pane-upload" onclick="document.getElementById('dropzone-${p.id}')?.click()">${SVG_UPLOAD} Upload</button>
       </div>
-
-      <div id="segmentsSection-${p.id}">
-        <div class="section-head-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-          <button type="button" class="section-collapse-head expanded" id="collapseHeadSegments-${p.id}" onclick="toggleSegments(${p.id})" aria-expanded="true" aria-controls="segList-${p.id}">
-            <span class="section-title"><span class="sec-title-icon">${SVG_PERSON}</span>Participant segments</span>
-            <span class="btn-toggle-segs" aria-hidden="true">
-              <svg viewBox="0 0 14 14" fill="none"><path d="M4 3l5 4-5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
-          </button>
-          <!-- Outside the collapse button on purpose: inside it, a click would toggle the section. -->
-          <span class="save-status" id="segmentsSaveStatus-${p.id}" role="status" aria-live="polite"></span>
-          <div style="display:flex;align-items:center;gap:8px">
-            <button class="btn-add-seg" onclick="addSegment(${p.id})">
-              <svg viewBox="0 0 10 10" fill="none"><path d="M5 1v8M1 5h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-              Add segment
-            </button>
-          </div>
-        </div>
-        <div class="seg-list" id="segList-${p.id}"></div>
-      </div>
-
-      <div>
-        <div style="display:flex;align-items:center;gap:4px;margin-bottom:12px">
-          <div class="section-title" style="margin-bottom:0"><span class="sec-title-icon">${SVG_MIC}</span>Recordings${p.recording_count ? ` (${p.recording_count})` : ''}</div>
-          <div class="rec-filter-wrap">
-            <button class="btn-rec-filter" id="recFilterBtn-${p.id}" onclick="toggleRecFilter(${p.id})" title="Filter by segment" aria-label="Filter recordings by segment">
-              ${SVG_FILTER}
-            </button>
-            <div class="rec-filter-menu" id="recFilterMenu-${p.id}" onclick="event.stopPropagation()"></div>
-          </div>
-        </div>
+      <div class="rec-pane-body">
         ${defaultLangLine}
         <div class="recording-list" id="recList">
           ${recItems}
@@ -1545,42 +1536,122 @@ function renderDetail(p) {
           </div>
         </div>
       </div>
+    </section>
 
-      <div>
-        <div class="section-head-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-          <button type="button" class="section-collapse-head expanded" id="collapseHeadSummary-${p.id}" onclick="toggleProjectSummary(${p.id})" aria-expanded="true" aria-controls="summaryCards-${p.id}">
-            <span class="section-title"><span class="sec-title-icon">${SVG_SUMMARY}</span>Summary</span>
-            <span class="btn-toggle-segs" aria-hidden="true">
-              <svg viewBox="0 0 14 14" fill="none"><path d="M4 3l5 4-5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
-          </button>
-          <!-- Outside the collapse button on purpose: inside it, a click would toggle the section. -->
-          <span class="save-status" id="summarySaveStatus-${p.id}" role="status" aria-live="polite"></span>
-          ${addSummarySectionHtml}
-        </div>
-        <div class="summary-cards-container" id="summaryCards-${p.id}" style="display:flex;flex-direction:column;gap:10px" data-enabled-summary="${esc(JSON.stringify(enabledSummarySections))}">
-          ${summaryBlocksHtml}
-        </div>
-      </div>
-      <div style="margin-top:20px">
-        <div class="section-head-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-          <button type="button" class="section-collapse-head expanded" id="collapseHeadAttachments-${p.id}" onclick="toggleAttachments(${p.id})" aria-expanded="true" aria-controls="attachmentsBody-${p.id}">
-            <span class="section-title"><span class="sec-title-icon">${SVG_ATTACH}</span>Attachments</span>
-            <span class="btn-toggle-segs" aria-hidden="true">
-              <svg viewBox="0 0 14 14" fill="none"><path d="M4 3l5 4-5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
-          </button>
-        </div>
-        <div id="attachmentsBody-${p.id}">
-          <div class="att-list" id="attList-${p.id}"></div>
-          <div class="att-dz-wrap">
-            <label class="drop-zone att-upload-zone" for="attInput-${p.id}">
-              ${SVG_UPLOAD}
-              <div class="dz-title">Drop files here or click to browse</div>
-              <input type="file" id="attInput-${p.id}" style="display:none" onchange="uploadAttachment(${p.id},this)">
-            </label>
+    <div class="detail-pane">
+      <div class="right-header">
+        <div class="project-title-row">
+          <div class="project-name-block">
+            <div class="project-name" id="detailName">${esc(p.name)}</div>
+          </div>
+          <div class="project-meta">
+            <span title="${esc(fmtFull(p.created_at))}">${SVG_CALENDAR} Created ${timeAgo(p.created_at)}</span>
+            <span class="project-meta-dot"></span>
+            <span title="${esc(fmtFull(p.updated_at))}">${SVG_CLOCK} Updated ${timeAgo(p.updated_at)}</span>
           </div>
         </div>
+        <div class="actions-wrap">
+          <div class="actions">
+            <button class="btn-primary btn-lg" onclick="window.location.href='/project/${p.id}/tags'">${SVG_TAGS} Work with codes</button>
+            <button class="btn-outline btn-lg" onclick="openExport(${p.id})">${SVG_EXPORT} Export</button>
+            <span style="flex:1"></span>
+            ${archiveDropdown}
+          </div>
+        </div>
+            <div class="detail-tabs" role="tablist" aria-label="Project sections">
+          <button type="button" class="detail-tab" role="tab" id="detailTab-brief-${p.id}" data-tab="brief" aria-controls="detailPanel-brief-${p.id}" onclick="showDetailTab(${p.id},'brief')">Brief</button>
+          <button type="button" class="detail-tab" role="tab" id="detailTab-segments-${p.id}" data-tab="segments" aria-controls="detailPanel-segments-${p.id}" onclick="showDetailTab(${p.id},'segments')">Segments <span class="detail-tab-count" id="segTabCount-${p.id}"></span></button>
+          <button type="button" class="detail-tab" role="tab" id="detailTab-summary-${p.id}" data-tab="summary" aria-controls="detailPanel-summary-${p.id}" onclick="showDetailTab(${p.id},'summary')">Summary</button>
+          <button type="button" class="detail-tab" role="tab" id="detailTab-files-${p.id}" data-tab="files" aria-controls="detailPanel-files-${p.id}" onclick="showDetailTab(${p.id},'files')">Files <span class="detail-tab-count" id="attTabCount-${p.id}"></span></button>
+        </div>
+      </div>
+
+      <div class="right-body">
+      <div class="detail-panel" role="tabpanel" id="detailPanel-brief-${p.id}" data-panel="brief" aria-labelledby="detailTab-brief-${p.id}">
+        <div>
+          <div class="section-head-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <button type="button" class="section-collapse-head expanded" id="collapseHeadProjectDetails-${p.id}" onclick="toggleProjectDetails(${p.id})" aria-expanded="true" aria-controls="projectDetailsCards-${p.id}">
+              <span class="section-title"><span class="sec-title-icon">${SVG_DETAILS}</span>Project details</span>
+              <span class="btn-toggle-segs" aria-hidden="true">
+                <svg viewBox="0 0 14 14" fill="none"><path d="M4 3l5 4-5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </button>
+            <!-- Outside the collapse button on purpose: inside it, a click would toggle the section. -->
+            <span class="save-status" id="projectDetailsSaveStatus-${p.id}" role="status" aria-live="polite"></span>
+            ${addSectionHtml}
+          </div>
+          <div class="project-details-cards" id="projectDetailsCards-${p.id}" style="display:flex;flex-direction:column;gap:10px">
+            <div class="field-card">
+              <div class="label">Description</div>
+              <div class="value${p.description ? '' : ' empty'}" id="field-description" contenteditable="true" spellcheck="false" data-field="description" data-project-id="${p.id}">${esc(p.description) || ''}</div>
+            </div>
+            ${optionalBlocksHtml}
+          </div>
+        </div>
+      </div>
+      <div class="detail-panel" role="tabpanel" id="detailPanel-segments-${p.id}" data-panel="segments" aria-labelledby="detailTab-segments-${p.id}">
+        <div id="segmentsSection-${p.id}">
+          <div class="section-head-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <button type="button" class="section-collapse-head expanded" id="collapseHeadSegments-${p.id}" onclick="toggleSegments(${p.id})" aria-expanded="true" aria-controls="segList-${p.id}">
+              <span class="section-title"><span class="sec-title-icon">${SVG_PERSON}</span>Participant segments</span>
+              <span class="btn-toggle-segs" aria-hidden="true">
+                <svg viewBox="0 0 14 14" fill="none"><path d="M4 3l5 4-5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </button>
+            <!-- Outside the collapse button on purpose: inside it, a click would toggle the section. -->
+            <span class="save-status" id="segmentsSaveStatus-${p.id}" role="status" aria-live="polite"></span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <button class="btn-add-seg" onclick="addSegment(${p.id})">
+                <svg viewBox="0 0 10 10" fill="none"><path d="M5 1v8M1 5h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                Add segment
+              </button>
+            </div>
+          </div>
+          <div class="seg-list" id="segList-${p.id}"></div>
+        </div>
+      </div>
+      <div class="detail-panel" role="tabpanel" id="detailPanel-summary-${p.id}" data-panel="summary" aria-labelledby="detailTab-summary-${p.id}">
+        <div>
+          <div class="section-head-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <button type="button" class="section-collapse-head expanded" id="collapseHeadSummary-${p.id}" onclick="toggleProjectSummary(${p.id})" aria-expanded="true" aria-controls="summaryCards-${p.id}">
+              <span class="section-title"><span class="sec-title-icon">${SVG_SUMMARY}</span>Summary</span>
+              <span class="btn-toggle-segs" aria-hidden="true">
+                <svg viewBox="0 0 14 14" fill="none"><path d="M4 3l5 4-5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </button>
+            <!-- Outside the collapse button on purpose: inside it, a click would toggle the section. -->
+            <span class="save-status" id="summarySaveStatus-${p.id}" role="status" aria-live="polite"></span>
+            ${addSummarySectionHtml}
+          </div>
+          <div class="summary-cards-container" id="summaryCards-${p.id}" style="display:flex;flex-direction:column;gap:10px" data-enabled-summary="${esc(JSON.stringify(enabledSummarySections))}">
+            ${summaryBlocksHtml}
+          </div>
+        </div>
+
+      </div>
+      <div class="detail-panel" role="tabpanel" id="detailPanel-files-${p.id}" data-panel="files" aria-labelledby="detailTab-files-${p.id}">
+        <div>
+          <div class="section-head-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <button type="button" class="section-collapse-head expanded" id="collapseHeadAttachments-${p.id}" onclick="toggleAttachments(${p.id})" aria-expanded="true" aria-controls="attachmentsBody-${p.id}">
+              <span class="section-title"><span class="sec-title-icon">${SVG_ATTACH}</span>Attachments</span>
+              <span class="btn-toggle-segs" aria-hidden="true">
+                <svg viewBox="0 0 14 14" fill="none"><path d="M4 3l5 4-5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </button>
+          </div>
+          <div id="attachmentsBody-${p.id}">
+            <div class="att-list" id="attList-${p.id}"></div>
+            <div class="att-dz-wrap">
+              <label class="drop-zone att-upload-zone" for="attInput-${p.id}">
+                ${SVG_UPLOAD}
+                <div class="dz-title">Drop files here or click to browse</div>
+                <input type="file" id="attInput-${p.id}" style="display:none" onchange="uploadAttachment(${p.id},this)">
+              </label>
+            </div>
+          </div>
+        </div>
+
+      </div>
       </div>
     </div>
   </div>`;
@@ -1594,6 +1665,22 @@ function renderDetail(p) {
   loadAttachments(p.id);
   restoreAttachmentsVisibility(p.id);
   if (_recFilterState[p.id]) applyRecFilter(p.id);
+  showDetailTab(p.id, localStorage.getItem('port-detail-tab') || 'brief');
+}
+
+// The detail pane shows one section at a time: Brief, Segments, Summary or Files.
+// The last tab opened is remembered across projects, like the panel width.
+function showDetailTab(pid, name) {
+  const detail = document.getElementById('projectDetail');
+  if (!detail) return;
+  if (!detail.querySelector(`.detail-panel[data-panel="${name}"]`)) name = 'brief';
+  detail.querySelectorAll('.detail-tab').forEach(tab => {
+    const on = tab.dataset.tab === name;
+    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    tab.tabIndex = on ? 0 : -1;
+  });
+  detail.querySelectorAll('.detail-panel').forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
+  try { localStorage.setItem('port-detail-tab', name); } catch (_) {}
 }
 
 // ── Wire detail events ──
@@ -2685,9 +2772,13 @@ async function loadSegments(pid) {
 function renderSegments(segs, pid) {
   const container = document.getElementById('segList-' + pid); if (!container) return;
   if (!segs.length) {
+    const emptyCount = document.getElementById('segTabCount-' + pid);
+    if (emptyCount) emptyCount.textContent = '';
     container.innerHTML = '<div class="seg-empty">No segments yet — add one to categorise the participants.</div>';
     return;
   }
+  const tabCount = document.getElementById('segTabCount-' + pid);
+  if (tabCount) tabCount.textContent = segs.length || '';
   container.innerHTML = segs.map(s => segCardHTML(s, pid)).join('');
   segs.forEach(s => setupSegmentCardEvents(s, pid));
 }
@@ -3002,7 +3093,7 @@ document.getElementById('quitBtn').addEventListener('click', async () => {
 (function () {
   const handle = document.getElementById('resizeHandle');
   const left = document.querySelector('.left-col');
-  const MIN = 280, MAX = 600;
+  const MIN = 220, MAX = 420;
   let dragging = false, startX = 0, startW = 0;
   handle.addEventListener('mousedown', e => {
     dragging = true; startX = e.clientX; startW = left.offsetWidth;
@@ -3014,9 +3105,9 @@ document.getElementById('quitBtn').addEventListener('click', async () => {
   document.addEventListener('mouseup', () => {
     if (!dragging) return; dragging = false; handle.classList.remove('dragging');
     document.body.style.cursor = ''; document.body.style.userSelect = '';
-    try { localStorage.setItem('port-left-w', left.offsetWidth); } catch (e) {}
+    try { localStorage.setItem('port-rail-w', left.offsetWidth); } catch (e) {}
   });
-  try { const saved = parseInt(localStorage.getItem('port-left-w')); if (saved >= MIN && saved <= MAX) left.style.width = saved + 'px'; } catch (e) {}
+  try { const saved = parseInt(localStorage.getItem('port-rail-w')); if (saved >= MIN && saved <= MAX) left.style.width = saved + 'px'; } catch (e) {}
 })();
 
 // ── SocketIO live updates ──
@@ -3680,6 +3771,8 @@ async function loadAttachments(pid) {
 function renderAttachments(pid, atts) {
   const list = document.getElementById('attList-' + pid);
   if (!list) return;
+  const tabCount = document.getElementById('attTabCount-' + pid);
+  if (tabCount) tabCount.textContent = atts.length || '';
   list.innerHTML = atts.map(a => `
     <div class="att-item" data-aid="${esc(a.id)}">
       <div class="att-name-wrap">

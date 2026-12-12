@@ -387,6 +387,18 @@ label.fl { display: block; font-size: var(--label-size); font-weight: var(--labe
 .ed-tag-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.846rem; color: var(--muted-fg);
   background: var(--secondary); border-radius: var(--radius-pill); padding: 4px 10px; }
 .ins-empty { color: var(--muted-fg); font-size: 0.923rem; line-height: 1.65; }
+/* Spread of a code (or of all codes) as horizontal bars: label, bar, count. */
+.ins-bars { display: flex; flex-direction: column; gap: 8px; }
+.ins-bar { display: grid; grid-template-columns: minmax(0, 1fr) 96px 24px; align-items: center; gap: 8px;
+  font-size: 0.846rem; color: var(--fg); }
+.ins-bar-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins-bar-track { display: block; height: 6px; border-radius: var(--radius-pill); background: var(--secondary); overflow: hidden; }
+.ins-bar-fill { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
+.ins-bar-n { font-family: var(--font-mono); font-size: 0.769rem; color: var(--muted-fg); text-align: right; }
+button.ins-bar { width: 100%; border: none; background: none; padding: 4px; margin: -4px; border-radius: var(--radius-sm);
+  cursor: pointer; font-family: var(--font-body); text-align: left; transition: background-color 0.15s ease; }
+button.ins-bar:hover { background: var(--muted); }
+button.ins-bar:focus-visible { outline: none; box-shadow: var(--btn-focus-ring); }
 
 /* ── Color popover ── */
 .color-pop { position: fixed; display: none; background: var(--card); border: 1px solid var(--border);
@@ -489,7 +501,11 @@ let selectedSegmentIds = new Set();
 let selectedRecordingIds = new Set();
 
 // ── Editor (inspector) state ──
-let inspectorOpen = false;          // analysis-first: editing is opt-in
+// The editor panel is part of the layout: open unless the user closed it.
+const INSPECTOR_PREF_KEY = 'pine-codes-editor';
+let inspectorOpen = (() => {
+  try { return localStorage.getItem(INSPECTOR_PREF_KEY) !== 'hidden'; } catch (_) { return true; }
+})();
 let _pendingFocusTagId = null;
 let _colorTarget = null;
 let _colorPopCloseHandler = null;
@@ -1083,7 +1099,74 @@ function selectionValid(sel) {
 
 function toggleInspector() {
   inspectorOpen = !inspectorOpen;
+  try { localStorage.setItem(INSPECTOR_PREF_KEY, inspectorOpen ? 'shown' : 'hidden'); } catch (_) {}
   renderInspector();          // rail no longer depends on edit mode
+}
+
+// Quotes per participant segment for one code (or every code when tagId is null),
+// largest first. Recordings with no segment are counted under "No segment".
+function quotesBySegment(tagId) {
+  const names = {};
+  (allData.segments || []).forEach(sg => { names[sg.id] = sg.name; });
+  const counts = new Map();
+  for (const rec of (allData.recordings || [])) {
+    const n = (rec.quotes || []).filter(q => tagId == null || q.tag_id === tagId).length;
+    if (!n) continue;
+    const label = (rec.segment_id && names[rec.segment_id]) || 'No segment';
+    counts.set(label, (counts.get(label) || 0) + n);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+function insBarsHtml(rows, colorKey) {
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  return `<div class="ins-bars">${rows.map(([label, n]) => `
+    <div class="ins-bar"><span class="ins-bar-label">${esc(label)}</span>
+      <span class="ins-bar-track">${insBarFill(n / max, colorKey)}</span>
+      <span class="ins-bar-n">${n}</span></div>`).join('')}</div>`;
+}
+
+// One bar's fill: its share of the longest bar, in a code's colour or the accent.
+function insBarFill(share, colorKey) {
+  const pct = Math.round(share * 100);
+  return colorKey
+    ? `<span class="ins-bar-fill" style="width:${escNum(pct)}%;background:${tagColor(colorKey)}"></span>`
+    : `<span class="ins-bar-fill" style="width:${escNum(pct)}%"></span>`;
+}
+
+// With nothing selected the panel still earns its place: the project's codes
+// at a glance, the busiest first, each one a shortcut to its quotes.
+function overviewHtml() {
+  const tags = (allData && allData.tags) || [];
+  const themes = (allData && allData.themes) || [];
+  const quotes = tags.reduce((n, t) => n + (t.count || 0), 0);
+  const top = tags.filter(t => t.count).sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 8);
+  const max = Math.max(1, ...top.map(t => t.count || 0));
+  const topHtml = top.length
+    ? `<div class="ins-bars">${top.map(t => `
+        <button type="button" class="ins-bar" onclick="selectTagFromOverview(${escJsAttr(t.id)})">
+          <span class="ins-bar-label">${esc(t.name)}</span>
+          <span class="ins-bar-track">${insBarFill((t.count || 0) / max, t.color)}</span>
+          <span class="ins-bar-n">${t.count || 0}</span>
+        </button>`).join('')}</div>`
+    : '<div class="ins-empty">No quotes coded yet. Select text in a transcript to code it.</div>';
+  const seg = quotesBySegment(null);
+  return `<div class="ins-h">Overview<button class="icon-btn icon-btn-danger ins-x" title="Hide this panel" onclick="toggleInspector()">&times;</button></div>
+    <div class="ed-stats">
+      <div><div class="n">${tags.length}</div><div class="l">codes</div></div>
+      <div><div class="n">${themes.length}</div><div class="l">themes</div></div>
+      <div><div class="n">${quotes}</div><div class="l">quotes</div></div>
+    </div>
+    <label class="fl">Most used codes</label>
+    ${topHtml}
+    ${seg.length > 1 ? `<label class="fl">Quotes by segment</label>${insBarsHtml(seg)}` : ''}
+    <label class="fl">Editing</label>
+    <div class="ins-empty">Select a code or theme on the left to rename it, change its color, write its definition or move it to another theme.</div>`;
+}
+
+function selectTagFromOverview(tagId) {
+  const row = [...document.querySelectorAll('#tagList .tag-row')].find(r => r.dataset.tag === tagId);
+  if (row) row.click();
 }
 
 function renderInspector() {
@@ -1100,8 +1183,7 @@ function renderInspector() {
   } else if (sel && sel !== 'all' && tagById(sel)) {
     inner.innerHTML = tagEditorHtml(sel);
   } else {
-    inner.innerHTML = `<div class="ins-h">Editor<button class="icon-btn icon-btn-danger ins-x" title="Hide editor" onclick="toggleInspector()">&times;</button></div>
-      <div class="ins-empty">Select a single code or theme on the left to edit its name, color, definition and grouping — or use <b>New code</b> / <b>New theme</b>.</div>`;
+    inner.innerHTML = overviewHtml();
   }
   if (_pendingFocusTagId) {
     const el = inner.querySelector('.ed-name');
@@ -1113,6 +1195,7 @@ function renderInspector() {
 function tagEditorHtml(id) {
   const t = tagById(id); if (!t) return '';
   const col = tagColor(t.color);
+  const bySeg = (allData.segments || []).length ? quotesBySegment(id) : [];
   const opts = ['<option value="">No theme</option>'].concat(
     (allData.themes || []).map(th => `<option value="${esc(th.id)}"${th.id === t.group_id ? ' selected' : ''}>${esc(th.name)}</option>`)).join('');
   return `
@@ -1129,6 +1212,7 @@ function tagEditorHtml(id) {
     <textarea class="field" placeholder="Describe when to use this code…" onchange="edTagField(${escJsAttr(id)},'description',this.value)">${esc(t.description || '')}</textarea>
     <label class="fl">Theme</label>
     <select class="field" onchange="edTagTheme(${escJsAttr(id)},this.value)">${opts}</select>
+    ${bySeg.length ? `<label class="fl">Quotes by segment</label>${insBarsHtml(bySeg, t.color)}` : ''}
     <button class="btn-outline btn-outline-danger btn-sm ed-del" onclick="edTagDelete(${escJsAttr(id)})">Delete code</button>`;
 }
 
