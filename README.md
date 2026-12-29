@@ -57,7 +57,7 @@ Upload an interview, get a speaker-separated transcript, code it, and export som
 - pyannote speaker diarization once transcription finishes — `PINE_PARALLEL_STAGES=1` runs the two side by side, worth it only after measuring your machine
 - Per-speaker tracks for Zoom meeting folders and multi-channel files — no diarization needed
 - Chunking for long files, crash recovery for interrupted jobs, live progress over WebSocket with a learned ETA
-- Formats: MP3, MP4, M4A, WAV, MKV, WebM, OGG, FLAC
+- Formats: MP3, MP4, MOV, M4A, WAV, MKV, WebM, OGG, FLAC
 
 **Project management**
 

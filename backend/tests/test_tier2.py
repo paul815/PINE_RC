@@ -541,7 +541,7 @@ class TestTransferZipExtended:
         assert r.status_code == 200
         zf = zipfile.ZipFile(io.BytesIO(r.data))
         names = zf.namelist()
-        audio_files = [n for n in names if n.endswith(('.mp3', '.wav', '.m4a', '.ogg', '.flac', '.mp4', '.mkv', '.webm'))]
+        audio_files = [n for n in names if n.endswith(('.mp3', '.wav', '.m4a', '.ogg', '.flac', '.mp4', '.mov', '.mkv', '.webm'))]
         assert audio_files == [], f'Audio files leaked into ZIP: {audio_files}'
 
     def test_transfer_multiple_recordings(self, client, app):

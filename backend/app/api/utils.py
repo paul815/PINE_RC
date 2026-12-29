@@ -11,7 +11,7 @@ from flask import Blueprint, jsonify, request
 
 utils_bp = Blueprint('utils', __name__)
 
-ALLOWED_EXTENSIONS = {'mp3', 'mp4', 'm4a', 'wav', 'mkv', 'webm', 'ogg', 'flac'}
+ALLOWED_EXTENSIONS = {'mp3', 'mp4', 'mov', 'm4a', 'wav', 'mkv', 'webm', 'ogg', 'flac'}
 _FILETYPES = [
     ('Audio / Video', ' '.join(f'*.{e}' for e in sorted(ALLOWED_EXTENSIONS))),
     ('All files', '*.*'),

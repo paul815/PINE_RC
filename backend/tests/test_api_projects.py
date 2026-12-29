@@ -542,9 +542,9 @@ class TestExportAPI:
 
 
 class TestUploadFormats:
-    """All 8 allowed audio/video formats must be accepted."""
+    """All 9 allowed audio/video formats must be accepted."""
 
-    @pytest.mark.parametrize('ext', ['mp3', 'mp4', 'm4a', 'wav', 'mkv', 'webm', 'ogg', 'flac'])
+    @pytest.mark.parametrize('ext', ['mp3', 'mp4', 'mov', 'm4a', 'wav', 'mkv', 'webm', 'ogg', 'flac'])
     @patch('app.services.transcription.enqueue')
     def test_upload_accepts_format(self, mock_enqueue, ext, client):
         from io import BytesIO

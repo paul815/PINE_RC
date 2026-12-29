@@ -60,7 +60,7 @@ class TestAllowedExtensions:
     """Tests for upload extension validation."""
 
     def test_all_allowed_formats(self):
-        allowed = {'mp3', 'mp4', 'm4a', 'wav', 'mkv', 'webm', 'ogg', 'flac'}
+        allowed = {'mp3', 'mp4', 'mov', 'm4a', 'wav', 'mkv', 'webm', 'ogg', 'flac'}
         assert ALLOWED_EXTENSIONS == allowed
 
 

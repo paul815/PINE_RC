@@ -18,7 +18,7 @@ import subprocess
 log = logging.getLogger(__name__)
 
 AUDIO_EXTENSIONS = {'mp3', 'm4a', 'wav', 'ogg', 'flac'}
-VIDEO_EXTENSIONS = {'mp4', 'mkv', 'webm'}
+VIDEO_EXTENSIONS = {'mp4', 'mov', 'mkv', 'webm'}
 TRACK_EXTENSIONS = AUDIO_EXTENSIONS | VIDEO_EXTENSIONS
 
 # The folder Zoom puts the per-participant files in. Matched case-insensitively

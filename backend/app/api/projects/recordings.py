@@ -171,8 +171,8 @@ def upload_recording(project_id):
     dest, safe_name = claim_free_path(project_dir, safe_name)
     save_upload_atomically(file, dest)
 
-    # Move MP4 moov atom to front for instant browser playback
-    if ext == 'mp4':
+    # Move the MP4/MOV moov atom to front for instant browser playback
+    if ext in ('mp4', 'mov'):
         _mp4_faststart(dest)
 
     file_size = os.path.getsize(dest)

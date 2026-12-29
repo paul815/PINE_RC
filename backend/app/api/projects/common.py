@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 projects_bp = Blueprint('projects', __name__)
 
-ALLOWED_EXTENSIONS = {'mp3', 'mp4', 'm4a', 'wav', 'mkv', 'webm', 'ogg', 'flac'}
+ALLOWED_EXTENSIONS = {'mp3', 'mp4', 'mov', 'm4a', 'wav', 'mkv', 'webm', 'ogg', 'flac'}
 
 def _write_project_readme(project):
     """Write a README.md with project metadata into the project folder."""
@@ -172,8 +172,12 @@ def _safe_folder_name(name, existing_names=None):
     return candidate
 
 def _mp4_faststart(filepath):
-    """Move MP4 moov atom to front for instant browser playback."""
-    tmp = filepath + '.faststart.mp4'
+    """Move the moov atom of an MP4/MOV to the front for instant browser playback.
+
+    The temp file keeps the source's extension, so ffmpeg picks the same muxer
+    and a .mov stays a QuickTime file rather than turning into an MP4 inside.
+    """
+    tmp = filepath + '.faststart' + os.path.splitext(filepath)[1]
     try:
         result = subprocess.run(
             ['ffmpeg', '-y', '-i', filepath, '-c', 'copy',

@@ -923,7 +923,7 @@ label.att-upload-zone.drop-zone { display: block; }
           <div class="stx-dz-title">Drop files here or click to browse</div>
         </div>
         <input type="file" id="singleTxFileInput" style="display:none"
-               accept=".mp3,.mp4,.m4a,.wav,.mkv,.webm,.ogg,.flac" multiple />
+               accept=".mp3,.mp4,.mov,.m4a,.wav,.mkv,.webm,.ogg,.flac" multiple />
         <div class="single-tx-list-hdr" id="singleTxListHeader" style="display:none">Previous transcriptions</div>
         <div class="single-tx-list" id="singleTxList"></div>
       </div>
@@ -1541,7 +1541,7 @@ function renderDetail(p) {
               <button type="button" class="btn-outline btn-sm" id="dzZoomBtn-${p.id}" onclick="openZoomFolderPick(${p.id})">Add Zoom folder</button>
               <button type="button" class="btn-outline btn-sm" id="dzChanBtn-${p.id}" onclick="openChannelTrackPick(${p.id})">Add file with a channel per speaker</button>
             </div>
-            <input type="file" id="fileInput-${p.id}" style="display:none" accept=".mp3,.mp4,.m4a,.wav,.mkv,.webm,.ogg,.flac" multiple />
+            <input type="file" id="fileInput-${p.id}" style="display:none" accept=".mp3,.mp4,.mov,.m4a,.wav,.mkv,.webm,.ogg,.flac" multiple />
           </div>
         </div>
       </div>
