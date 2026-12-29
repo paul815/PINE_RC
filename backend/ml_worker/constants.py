@@ -193,6 +193,33 @@ HALLUCINATION_STRETCH_SEC_PER_WORD = 1.5
 # was cut mid-sentence; the run that needs a cut (SWE 60:08) is 40+ words a side.
 SPEAKER_SPLIT_MIN_WORDS_IN_SENTENCE = 8
 
+# A segment whose words mostly belong to someone else than its own label is
+# relabelled when it stays whole (pipeline.py, _split_one_segment). whisperx
+# labels the segment by time overlap, so one stretched word can hand it to the
+# next speaker; the words are the finer measure. Two thirds keeps a tie or a
+# near-tie with the segment's own label.
+SEGMENT_RELABEL_MIN_SHARE = 2 / 3
+
+# Stretched words (pipeline.py, clamp_stretched_words). Alignment now and then
+# gives the last word of a phrase the silence or the other person's speech
+# after it: Gordon at 76:30, "наверное" ran 4.4s, and the time-overlap vote
+# then gave the guest's answer to the interviewer. 65 such words in that
+# 88-minute recording. Only the copy used for speaker assignment is clamped;
+# the saved timings stay as aligned.
+WORD_MAX_SEC_PER_CHAR = 0.15       # Russian speech runs ~0.06-0.08s a letter
+WORD_MIN_CAP_SEC = 1.0             # a drawn-out short word ("ну-у") is real
+WORD_PUNCT_CAP_SEC = 0.3           # a dash or quote mark is not speech at all
+
+# Whisper's dialogue dash (pipeline.py, relabel_dash_turns). In Russian
+# large-v3 opens each new speaker's line with "—" when one window holds both,
+# and that is often the only trace of a short reply pyannote did not separate:
+# "— Да он гений." (72:09), "— Missoni?" (76:25). A dash-led line that kept the
+# previous line's speaker goes to another speaker only when the diarization
+# heard that speaker over part of its own words, and only for a short line.
+DASH_TURN_MAX_WORDS = 15
+DASH_TURN_MIN_OVERLAP_SEC = 0.1
+DASH_TURN_MIN_SHARE = 0.3          # of the line's spoken span, no padding
+
 # Re-reading a window Whisper wrote without punctuation (ml_worker/punctuation.py).
 # large-v3 in batched mode now and then drops every mark and capital for a whole
 # 30-second window — "and so on so yeah hyundai is definitely a place i would uh

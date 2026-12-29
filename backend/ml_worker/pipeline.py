@@ -22,8 +22,15 @@ from .constants import (
     HALLUCINATION_STRETCH_SEC_PER_WORD,
     PARALLEL_STAGES,
     PROGRESS_SCALE_KEY,
+    DASH_TURN_MAX_WORDS,
+    DASH_TURN_MIN_OVERLAP_SEC,
+    DASH_TURN_MIN_SHARE,
+    SEGMENT_RELABEL_MIN_SHARE,
     SPEAKER_LABELS,
     SPEAKER_SPLIT_MIN_WORDS_IN_SENTENCE,
+    WORD_MAX_SEC_PER_CHAR,
+    WORD_MIN_CAP_SEC,
+    WORD_PUNCT_CAP_SEC,
 )
 from .diarize import Diarizer, detect_diarize_device
 from .engines import TranscribeContext, create_engine
@@ -229,8 +236,10 @@ def split_segments_at_speaker_changes(segments):
     and "предложили, да?" on the next. A sentence goes whole to whoever said
     most of its words; it is cut only where both sides of a change keep
     SPEAKER_SPLIT_MIN_WORDS_IN_SENTENCE words — in practice a stretch Whisper
-    left without punctuation. A segment that stays in one piece comes back as
-    the same object, its label untouched.
+    left without punctuation. A sentence Whisper opened with its dialogue dash
+    always gets a line of its own. A segment that stays in one piece comes back
+    as the same object, unless two thirds of its words name another speaker
+    than its label — then it comes back as a copy under theirs.
     """
     out = []
     for seg in segments or []:
@@ -292,14 +301,46 @@ def _majority_speaker(labels, a, b):
     return next(s for s in labels[a:b] if s is not None and counts[s] == best)
 
 
+_DIALOGUE_DASHES = ('—', '–')
+
+
+def _opens_with_dash(word):
+    """True when Whisper opened a line with its dialogue dash at this word."""
+    return str(word.get('word', '') or '').lstrip()[:1] in _DIALOGUE_DASHES
+
+
+def _is_spoken(word):
+    return any(ch.isalnum() for ch in str(word.get('word', '') or ''))
+
+
+def _relabelled(seg, labels):
+    """``seg`` under the speaker most of its words have, when they clearly differ.
+
+    whisperx gives the segment whoever overlaps its whole time span most, so a
+    word stretched over the next person's speech can carry the segment over to
+    them while its words still say otherwise. Two thirds of the labelled words
+    are needed; anything closer keeps the label it had.
+    """
+    counts = {}
+    for s in labels:
+        if s is not None:
+            counts[s] = counts.get(s, 0) + 1
+    if not counts:
+        return seg
+    best = max(counts, key=counts.get)
+    if (best != seg.get('speaker')
+            and counts[best] / sum(counts.values()) >= SEGMENT_RELABEL_MIN_SHARE):
+        return dict(seg, speaker=best)
+    return seg
+
+
 def _split_one_segment(seg):
     words = seg.get('words') or []
     # A dash or a lone quote mark gets a timestamp and so a speaker, but nobody
     # says it: Whisper's dialogue dash ("нем… — Вы его предложили, да?") would
     # vote with the speaker before it and keep the question on the wrong line.
-    labels = [w.get('speaker') if any(ch.isalnum() for ch in str(w.get('word', '')))
-              else None for w in words]
-    if len({s for s in labels if s}) < 2:
+    labels = [w.get('speaker') if _is_spoken(w) else None for w in words]
+    if not any(labels):
         return [seg]
 
     sentences, a = [], 0
@@ -309,6 +350,14 @@ def _split_one_segment(seg):
             a = i + 1
     if a < len(words):
         sentences.append((a, len(words)))
+
+    # A sentence Whisper opened with a dialogue dash starts a new line even
+    # when the diarizer heard no change: "миром... — Да он гений." is two
+    # people. Who said it is relabel_dash_turns' question; here it only gets a
+    # line of its own.
+    dash_starts = {a for a, _ in sentences if a > 0 and _opens_with_dash(words[a])}
+    if len({s for s in labels if s}) < 2 and not dash_starts:
+        return [_relabelled(seg, labels)]
 
     spans = []                      # [speaker, start, end) over words
     for a, b in sentences:
@@ -321,12 +370,12 @@ def _split_one_segment(seg):
                    or (spans[-1][0] if spans else seg.get('speaker')))
             parts = [[spk, a, b]]
         for spk, x, y in parts:
-            if spans and spans[-1][0] == spk:
+            if spans and spans[-1][0] == spk and x not in dash_starts:
                 spans[-1][2] = y
             else:
                 spans.append([spk, x, y])
     if len(spans) < 2:
-        return [seg]
+        return [_relabelled(seg, labels)]
 
     pieces = []
     for spk, a, b in spans:
@@ -345,6 +394,140 @@ def _split_one_segment(seg):
         })
         pieces.append(piece)
     return pieces
+
+
+def diarization_turns(result):
+    """[(start, end, speaker)] from whisperx's diarization DataFrame."""
+    if result is None:
+        return []
+    try:
+        return [(float(s), float(e), spk) for s, e, spk
+                in zip(result['start'], result['end'], result['speaker'], strict=True)]
+    except (KeyError, TypeError, ValueError):
+        return []
+
+
+def _other_speaker_heard(turns, lo, hi, speaker):
+    """The speaker other than ``speaker`` the diarizer heard over much of [lo, hi].
+
+    Only inside the line's own words: Gordon at 76:25, a window padded by 0.3s
+    caught the next speaker's first syllable after "— Да.", moved the line, and
+    every dash-led line after it then flipped in turn.
+    """
+    heard = {}
+    for t0, t1, spk in turns:
+        if spk == speaker or t1 <= lo or t0 >= hi:
+            continue
+        heard[spk] = heard.get(spk, 0.0) + min(t1, hi) - max(t0, lo)
+    if not heard:
+        return None
+    best = max(heard, key=heard.get)
+    if (heard[best] >= DASH_TURN_MIN_OVERLAP_SEC
+            and heard[best] >= DASH_TURN_MIN_SHARE * (hi - lo)):
+        return best
+    return None
+
+
+def _spoken_span(words):
+    times = [(w['start'], w['end']) for w in words
+             if _is_spoken(w) and w.get('start') is not None and w.get('end') is not None]
+    if not times:
+        return None
+    return float(times[0][0]), float(times[-1][1])
+
+
+def relabel_dash_turns(segments, turns):
+    """Give a dash-led line the other speaker when the diarizer heard them there.
+
+    Whisper opens a new speaker's line with "—"; a line that opens so yet kept
+    the previous line's speaker is a reply pyannote folded into its neighbour —
+    "— Missoni?" in the middle of the guest's answer. The dash says only that
+    the speaker changed, not to whom, so the line moves only when the
+    diarization has another speaker over DASH_TURN_MIN_SHARE of its spoken
+    words, and only when it is short: over a long line pyannote is seldom wrong, and a
+    dash there is as likely a quotation. Runs after
+    split_segments_at_speaker_changes, which gives every such line its own
+    segment, and in order, so a moved line is the previous speaker for the next.
+    """
+    if not turns:
+        return list(segments or [])
+    out = []
+    for seg in segments or []:
+        words = seg.get('words') or []
+        spk = seg.get('speaker')
+        span = _spoken_span(words)
+        if (spk and out and out[-1].get('speaker') == spk and span
+                and _opens_with_dash(words[0])
+                and sum(1 for w in words if _is_spoken(w)) <= DASH_TURN_MAX_WORDS):
+            other = _other_speaker_heard(turns, span[0], span[1], spk)
+            if other:
+                seg = dict(seg, speaker=other)
+        out.append(seg)
+    return out
+
+
+def _word_cap(word):
+    n = sum(1 for ch in str(word.get('word', '') or '') if ch.isalnum())
+    if not n:
+        return WORD_PUNCT_CAP_SEC
+    return max(WORD_MIN_CAP_SEC, n * WORD_MAX_SEC_PER_CHAR)
+
+
+def clamp_stretched_words(segments):
+    """Copies of ``segments`` with overlong words cut back, for speaker assignment.
+
+    The cut is from the end: the stretch is the silence or the next person's
+    speech after the word. A segment's end comes back to its last word's. The
+    originals are untouched — the saved timings, and the hallucination check
+    that reads a stretched segment as a sign nobody spoke, keep what alignment
+    gave them.
+    """
+    out = []
+    for seg in segments or []:
+        seg = dict(seg)
+        words = []
+        for w in seg.get('words') or []:
+            w = dict(w)
+            s, e = w.get('start'), w.get('end')
+            if s is not None and e is not None and e - s > _word_cap(w):
+                w['end'] = s + _word_cap(w)
+            words.append(w)
+        if words:
+            seg['words'] = words
+            ends = [w['end'] for w in words if w.get('end') is not None]
+            if ends and seg.get('end') is not None and max(ends) < seg['end']:
+                seg['end'] = max(ends)
+        out.append(seg)
+    return out
+
+
+def assign_speakers(diarizer, diarization, segments):
+    """Label ``segments`` from the diarization, judged on unstretched timings.
+
+    Returns the original segments, timings as aligned, carrying the labels
+    whisperx gave the clamped copies — word by word, the lists match 1:1.
+    """
+    labelled = diarizer.assign(diarization, clamp_stretched_words(segments))
+    if len(labelled) != len(segments):
+        return labelled
+    out = []
+    for lab, orig in zip(labelled, segments, strict=True):
+        if len(lab.get('words') or []) != len(orig.get('words') or []):
+            out.append(lab)
+            continue
+        seg = dict(orig)
+        if lab.get('speaker') is not None:
+            seg['speaker'] = lab['speaker']
+        words = []
+        for lw, ow in zip(lab.get('words') or [], orig.get('words') or [], strict=True):
+            w = dict(ow)
+            if lw.get('speaker') is not None:
+                w['speaker'] = lw['speaker']
+            words.append(w)
+        if words:
+            seg['words'] = words
+        out.append(seg)
+    return out
 
 
 def clean_transcript_segments(segments):
@@ -698,12 +881,19 @@ class MLPipeline:
         segments = out.segments
         if diarization is not None:
             try:
-                segments = self._diarizer.assign(diarization, segments)
+                segments = assign_speakers(self._diarizer, diarization, segments)
                 before = len(segments)
                 segments = split_segments_at_speaker_changes(segments)
                 if len(segments) != before:
                     log.info('Split %d segments at speaker changes (%d -> %d)',
                              len(segments) - before, before, len(segments))
+                labels_before = [s.get('speaker') for s in segments]
+                segments = relabel_dash_turns(segments,
+                                              diarization_turns(diarization))
+                moved = sum(1 for s, b in zip(segments, labels_before, strict=True)
+                            if s.get('speaker') != b)
+                if moved:
+                    log.info('Moved %d dash-led lines to the other speaker', moved)
             except Exception as exc:      # noqa: BLE001 — best-effort labels
                 _log_diarization_failure(exc)
 
